@@ -258,7 +258,7 @@ To find out more on what's the best strategy or what else can Shipwright do for 
 | Dependency                           | Supported versions           |
 |--------------------------------------|------------------------------|
 | [Kubernetes](https://kubernetes.io/) | v1.34.\*, v1.35.\*, v1.36.\*, v1.37.\* |
-| [Tekton](https://tekton.dev)         | v1.9.\*, v1.12.\*, v1.15.\* |
+| [Tekton](https://tekton.dev)         | v1.9.\*, v1.12.\*, v1.15.\*, v1.18.\* |
 
 ### Platform support
 
