@@ -148,8 +148,8 @@ func Execute(ctx context.Context) error {
 
 	// Check if Git CLI supports --no-tags and --revision for clone
 	out, _ := git(ctx, "clone", "-h")
-	useNoTagsFlag = strings.Contains(out, "--no-tags")
-	useRevisionFlag = strings.Contains(out, "--revision")
+	useNoTagsFlag = shpgit.HelpListsOption(out, "no-tags")
+	useRevisionFlag = shpgit.HelpListsOption(out, "revision")
 
 	// Check if Git CLI support --single-branch and therefore shallow clones using --depth
 	out, _ = git(ctx, "submodule", "-h")

@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	gogitv5 "github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/config"
@@ -47,6 +48,15 @@ func ExtractHostnamePort(url string) (string, int, error) {
 	}
 
 	return endpoint.Host, port, nil
+}
+
+// HelpListsOption reports whether the help output of a Git command lists the
+// given option, which is passed without its leading dashes (for example
+// "revision" or "no-tags"). Since Git 2.52, negatable options are listed in
+// the form "--[no-]option" instead of "--option" or "--no-option".
+func HelpListsOption(help string, option string) bool {
+	return strings.Contains(help, "--"+option) ||
+		strings.Contains(help, "--[no-]"+strings.TrimPrefix(option, "no-"))
 }
 
 // ValidateGitURLExists validate if a source URL exists or not

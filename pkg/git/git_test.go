@@ -48,4 +48,15 @@ var _ = Describe("Git", func() {
 		Entry("Check git repository which requires authentication", "git@github.com:shipwright-io/build-fake.git", Equal(errors.New("the source url requires authentication"))),
 		Entry("Check ssh repository which requires authentication", "ssh://github.com/shipwright-io/build-fake", Equal(errors.New("the source url requires authentication"))),
 	)
+
+	DescribeTable("the detection of an option in Git help output",
+		func(help string, option string, expected bool) {
+			Expect(git.HelpListsOption(help, option)).To(Equal(expected))
+		},
+		Entry("Check option listed as plain flag", "    --revision <rev>      clone single revision <rev> and check out", "revision", true),
+		Entry("Check option listed as negatable flag", "    --[no-]revision <rev> clone single revision <rev> and check out", "revision", true),
+		Entry("Check negated option listed as plain flag", "    --no-tags             don't clone any tags, and make later fetches not to follow them", "no-tags", true),
+		Entry("Check negated option listed as negatable flag", "    --[no-]tags           clone tags, and make later fetches not to follow them", "no-tags", true),
+		Entry("Check option missing from help", "    --[no-]depth <depth>  create a shallow clone of that depth", "revision", false),
+	)
 })
