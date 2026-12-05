@@ -19,13 +19,15 @@ jobs:
       run: |
         # Validate PR release notes
         echo "Going to validate PR ${PR_NUMBER}"
-        PR_BODY=$(wget -q -O- https://api.github.com/repos/shipwright-io/build/pulls/${PR_NUMBER} | jq '.body')
+        # Strip CR so the check works for both CRLF (web UI) and LF (API, gh CLI) bodies.
+        PR_BODY=$(wget -q -O- https://api.github.com/repos/shipwright-io/build/pulls/${PR_NUMBER} | jq -r '.body // ""' | tr -d '\r')
 
         echo "Now checking against valid structure for release notes"
-        # Strip CR so the match works for both CRLF (web UI) and LF (API, gh CLI) bodies.
-        # The block must contain at least one non-blank line and may span multiple lines
-        # (e.g. "action required" followed by a bullet list).
-        MATCHES=$(echo "${PR_BODY}" | jq 'gsub("\r"; "") | match("```release-note\n(.*[^[:space:]].*\n(?:.*\n)*?)```")')
+        # Extract the content between the release-note fence and its closing fence. The block may
+        # span multiple lines (e.g. "action required" followed by a bullet list) and is only
+        # emitted when the closing fence is found. It must contain at least one non-blank line.
+        RELEASE_NOTE=$(echo "${PR_BODY}" | awk '/^```release-note[[:space:]]*$/ && !f {f=1; next} f && /^```/ {printf "%s", buf; exit} f {buf = buf $0 "\n"}')
+        MATCHES=$(echo "${RELEASE_NOTE}" | grep '[^[:space:]]' || true)
         if [ -z "${MATCHES}" ]; then
           echo "Your Release Notes were not properly defined or they are not in place, please make sure you add them."
           echo "See our PR template for more information: https://raw.githubusercontent.com/shipwright-io/build/main/.github/pull_request_template.md"

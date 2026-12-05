@@ -81,8 +81,9 @@ while IFS= read -r pr; do
    # decode the JSON body and strip CR so that both CRLF (web UI) and LF (API, gh CLI) bodies are handled
    PR_BODY=$(wget -q -O- https://api.github.com/repos/shipwright-io/build/issues/${PR_NUM:1} | jq -r '.body // ""' | tr -d '\r')
    # extract the release-note block line by line, preserving line breaks and indentation (e.g. bullet lists),
-   # and dropping leading blank lines; trailing blank lines are dropped by the command substitution
-   PR_RELEASE_NOTE=$(echo "${PR_BODY}" | awk '/^```release-note[[:space:]]*$/ {f=1; next} f && /^```/ {exit} f && (seen || NF) {seen=1; print}')
+   # and dropping leading blank lines; trailing blank lines are dropped by the command substitution.
+   # The block is only emitted once its closing fence is found, so an unclosed block yields nothing.
+   PR_RELEASE_NOTE=$(echo "${PR_BODY}" | awk '/^```release-note[[:space:]]*$/ && !f {f=1; next} f && /^```/ {printf "%s", buf; exit} f && (seen || NF) {seen=1; buf = buf $0 "\n"}')
    if [ -z "${PR_RELEASE_NOTE}" ]; then
       echo "First validation:  the release-note field for PR ${PR_NUM} was not properly formatted.  Until it is fixed, it will be skipped for release note inclusion."
       echo "See the PR template at https://raw.githubusercontent.com/shipwright-io/build/master/.github/pull_request_template.md for verification steps"
