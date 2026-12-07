@@ -172,9 +172,16 @@ else
   if [ "${hasVulnerabilities}" == "true" ]; then
     # update issue
     echo "[INFO] Updating existing issue ${issueIdentifier}"
-    gh issue edit "${issueIdentifier}" \
-      --add-assignee "${assignees}" \
-      --body-file /tmp/report.md
+    gh issue edit "${issueIdentifier}" --body-file /tmp/report.md
+
+    # gh issue edit --add-assignee replaces all assignees through GraphQL, which fails with an
+    # App installation token when an agent like Copilot is assigned. The REST API only adds.
+    assigneeFields=()
+    IFS=',' read -ra assigneeList <<<"${assignees}"
+    for assignee in "${assigneeList[@]}"; do
+      assigneeFields+=(--raw-field "assignees[]=${assignee}")
+    done
+    gh api --method POST "repos/{owner}/{repo}/issues/${issueIdentifier}/assignees" "${assigneeFields[@]}" >/dev/null
   else
     gh issue close "${issueIdentifier}" \
       --comment  "No vulnerabilities found in the latest release ${RELEASE_TAG}" \
