@@ -53,6 +53,7 @@ func TestMetricsServiceMatchesController(t *testing.T) {
 func readManifest(t *testing.T, name string, obj interface{}) {
 	t.Helper()
 
+	// #nosec G304 fixed manifest names in a test
 	data, err := os.ReadFile(name)
 	if err != nil {
 		t.Fatalf("reading %s: %v", name, err)
