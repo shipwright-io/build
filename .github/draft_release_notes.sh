@@ -89,7 +89,7 @@ while IFS= read -r pr; do
       echo "See the PR template at https://raw.githubusercontent.com/shipwright-io/build/master/.github/pull_request_template.md for verification steps"
       continue
    fi
-   if echo "${PR_RELEASE_NOTE}" | tr -d '\n' | grep -qP '^\W*(Your release note here|NONE)\W*$'; then
+   if echo "${PR_RELEASE_NOTE}" | tr -d '\n' | grep -qiP '^\W*(Your release note here|NONE)\W*$'; then
       echo "Second validation:  the release-note field for PR ${PR_NUM} was not properly formatted.  Until it is fixed, it will be skipped for release note inclusion."
       echo "See the PR template at https://raw.githubusercontent.com/shipwright-io/build/master/.github/pull_request_template.md for verification steps"
       continue
