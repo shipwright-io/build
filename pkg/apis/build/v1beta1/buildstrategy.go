@@ -83,6 +83,7 @@ type Parameter struct {
 
 	// Default values for an array parameter
 	// +optional
+	// +nullable
 	Defaults *[]string `json:"defaults"`
 }
 

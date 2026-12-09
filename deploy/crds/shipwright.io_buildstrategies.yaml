@@ -1656,6 +1656,7 @@ spec:
                       description: Default values for an array parameter
                       items:
                         type: string
+                      nullable: true
                       type: array
                     description:
                       description: Description on the parameter purpose
@@ -3767,6 +3768,7 @@ spec:
                       description: Default values for an array parameter
                       items:
                         type: string
+                      nullable: true
                       type: array
                     description:
                       description: Description on the parameter purpose
