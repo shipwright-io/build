@@ -174,6 +174,7 @@ To find out more on what's the best strategy or what else can Shipwright do for 
 | Version | Docs | Examples |
 | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | HEAD | [Docs @ HEAD](docs/README.md) | [Examples @ HEAD](samples) |
+| [v0.22.1](https://github.com/shipwright-io/build/releases/tag/v0.22.1)    | [Docs @ v0.22.1](https://github.com/shipwright-io/build/tree/v0.22.1/docs) | [Examples @ v0.22.1](https://github.com/shipwright-io/build/tree/v0.22.1/samples) |
 | [v0.22.0](https://github.com/shipwright-io/build/releases/tag/v0.22.0)    | [Docs @ v0.22.0](https://github.com/shipwright-io/build/tree/v0.22.0/docs) | [Examples @ v0.22.0](https://github.com/shipwright-io/build/tree/v0.22.0/samples) |
 | [v0.21.11](https://github.com/shipwright-io/build/releases/tag/v0.21.11)    | [Docs @ v0.21.11](https://github.com/shipwright-io/build/tree/v0.21.11/docs) | [Examples @ v0.21.11](https://github.com/shipwright-io/build/tree/v0.21.11/samples) |
 | [v0.21.10](https://github.com/shipwright-io/build/releases/tag/v0.21.10)    | [Docs @ v0.21.10](https://github.com/shipwright-io/build/tree/v0.21.10/docs) | [Examples @ v0.21.10](https://github.com/shipwright-io/build/tree/v0.21.10/samples) |
