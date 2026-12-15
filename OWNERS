@@ -1,7 +1,6 @@
 # See the OWNERS docs: https://git.k8s.io/community/contributors/guide/owners.md
 
 approvers:
-- qu1queee
 - SaschaSchwarze0
 - HeavyWombat
 - apoorvajagtap
@@ -10,7 +9,6 @@ approvers:
 reviewers:
 - apoorvajagtap
 - dorzel
-- qu1queee
 - SaschaSchwarze0
 - HeavyWombat
 - karanibm6
@@ -24,7 +22,9 @@ emeritus_approvers:
 - sbose78 # 2022-08-15
 - gabemontero # 2022-08-15
 - ImJasonH # 2023-01-07
+- qu1queee # 2026-12-15
 
 emeritus_reviewers:
 - ayushsatyam146 # 2026-08-09
 - hasanawad94 # 2026-08-09
+- qu1queee # 2026-12-15
