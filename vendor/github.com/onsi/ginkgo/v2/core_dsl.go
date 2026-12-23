@@ -26,6 +26,7 @@ import (
 	"github.com/go-logr/logr"
 	"github.com/onsi/ginkgo/v2/formatter"
 	"github.com/onsi/ginkgo/v2/internal"
+	"github.com/onsi/ginkgo/v2/internal/focusfailures"
 	"github.com/onsi/ginkgo/v2/internal/global"
 	"github.com/onsi/ginkgo/v2/internal/interrupt_handler"
 	"github.com/onsi/ginkgo/v2/internal/parallel_support"
@@ -137,7 +138,16 @@ to pass in your mutated copies into RunSpecs().
 You can learn more at https://onsi.github.io/ginkgo/#overriding-ginkgos-command-line-configuration-in-the-suite
 */
 func GinkgoConfiguration() (types.SuiteConfig, types.ReporterConfig) {
-	return suiteConfig, reporterConfig
+	sc := suiteConfig
+	applyGoTestFailFast(&sc)
+	return sc, reporterConfig
+}
+
+// applyGoTestFailFast honors go test's -failfast; it can only turn fail-fast on
+func applyGoTestFailFast(sc *types.SuiteConfig) {
+	if f := flagSet.Lookup("test.failfast"); f != nil && f.Value.String() == "true" {
+		sc.FailFast = true
+	}
 }
 
 /*
@@ -275,6 +285,9 @@ func RunSpecs(t GinkgoTestingT, description string, args ...any) bool {
 		reporter = reporters.NewDefaultReporter(reporterConfig, formatter.ColorableStdOut)
 		outputInterceptor = internal.NoopOutputInterceptor{}
 		client = nil
+		if flagSet.WasSet("output-interceptor-mode") || suiteConfig.OutputInterceptorMode != "" {
+			fmt.Fprintln(formatter.ColorableStdErr, formatter.F("{{yellow}}Ginkgo only intercepts stdout/stderr when running in parallel, so --output-interceptor-mode has no effect in this serial run.  Run with -p (or --procs=N) to capture output, or write to GinkgoWriter, which is captured in serial too.{{/}}"))
+		}
 	} else {
 		reporter = reporters.NoopReporter{}
 		switch strings.ToLower(suiteConfig.OutputInterceptorMode) {
@@ -315,8 +328,12 @@ func RunSpecs(t GinkgoTestingT, description string, args ...any) bool {
 	exitIfErr(err)
 	suitePath, err = filepath.Abs(suitePath)
 	exitIfErr(err)
+	focusFailures, err := focusfailures.Load(suiteConfig.FocusFailures, suitePath, description)
+	exitIfErr(err)
 
-	passed, hasFocusedTests := global.Suite.Run(description, suiteLabels, suiteSemVerConstraints, suiteComponentSemVerConstraints, suiteAroundNodes, suitePath, global.Failer, reporter, writer, outputInterceptor, interrupt_handler.NewInterruptHandler(client), client, internal.RegisterForProgressSignal, suiteConfig)
+	interruptHandler := interrupt_handler.NewInterruptHandler(client)
+	defer interruptHandler.Stop()
+	passed, hasFocusedTests := global.Suite.Run(description, suiteLabels, suiteSemVerConstraints, suiteComponentSemVerConstraints, suiteAroundNodes, suitePath, global.Failer, reporter, writer, outputInterceptor, interruptHandler, client, internal.RegisterForProgressSignal, suiteConfig, focusFailures)
 	outputInterceptor.Shutdown()
 
 	flagSet.ValidateDeprecations(deprecationTracker)
@@ -363,6 +380,9 @@ func extractSuiteConfiguration(args []any) (Labels, SemVerConstraints, Component
 		}
 	}
 	exitIfErrors(configErrors)
+
+	// honor go test's -failfast; applied last so it also overrides a programmatic SuiteConfig
+	applyGoTestFailFast(&suiteConfig)
 
 	// formatter.F (used for deprecation and configuration messages) is process-global and independent of the reporters' own formatters
 	formatter.ApplyNoColor(reporterConfig.NoColor)
@@ -416,8 +436,12 @@ func PreviewSpecs(description string, args ...any) Report {
 	exitIfErr(err)
 	suitePath, err = filepath.Abs(suitePath)
 	exitIfErr(err)
+	focusFailures, err := focusfailures.Load(suiteConfig.FocusFailures, suitePath, description)
+	exitIfErr(err)
 
-	global.Suite.Run(description, suiteLabels, suiteSemVerConstraints, suiteComponentSemVerConstraints, suiteAroundNodes, suitePath, global.Failer, reporter, writer, outputInterceptor, interrupt_handler.NewInterruptHandler(client), client, internal.RegisterForProgressSignal, suiteConfig)
+	interruptHandler := interrupt_handler.NewInterruptHandler(client)
+	defer interruptHandler.Stop()
+	global.Suite.Run(description, suiteLabels, suiteSemVerConstraints, suiteComponentSemVerConstraints, suiteAroundNodes, suitePath, global.Failer, reporter, writer, outputInterceptor, interruptHandler, client, internal.RegisterForProgressSignal, suiteConfig, focusFailures)
 
 	return global.Suite.GetPreviewReport()
 }
