@@ -191,10 +191,11 @@ func (r *ReconcileBuildRun) Reconcile(ctx context.Context, request reconcile.Req
 			return reconcile.Result{}, nil
 		}
 	}
-	// if this is a build run event after we've set the task run ref, get the task run using the task run name stored in the build run
-	// nolint:staticcheck
-	if getBuildRunErr == nil && apierrors.IsNotFound(buildRunnerErr) && buildRun.Status.TaskRunName != nil {
-		buildRunner, buildRunnerErr = r.taskRunnerFactory.GetImageBuildRunner(ctx, r.client, types.NamespacedName{Name: *buildRun.Status.TaskRunName, Namespace: request.Namespace})
+	// if this is a build run event after we've set the executor ref, get the executor using the name stored in the build run
+	if getBuildRunErr == nil && apierrors.IsNotFound(buildRunnerErr) {
+		if executorName := executorNameFromStatus(buildRun); executorName != "" {
+			buildRunner, buildRunnerErr = r.taskRunnerFactory.GetImageBuildRunner(ctx, r.client, types.NamespacedName{Name: executorName, Namespace: request.Namespace})
+		}
 	}
 	// for existing BuildRunners update the BuildRun Status, if there is no BuildRunner, then create one
 	if buildRunnerErr != nil {
@@ -543,7 +544,9 @@ func (r *ReconcileBuildRun) Reconcile(ctx context.Context, request reconcile.Req
 			}
 		}
 
-		if buildRun.IsCanceled() && !buildRunner.IsCancelled() {
+		// A finished executor can't be canceled anymore, Tekton refuses spec changes on it.
+		// Skip the patch and copy its result into the BuildRun below instead.
+		if buildRun.IsCanceled() && !buildRunner.IsCancelled() && !executorDone(buildRunner) {
 			ctxlog.Info(ctx, "buildRun marked for cancellation, patching executor", namespace, request.Namespace, name, request.Name)
 			if err := buildRunner.Cancel(ctx, r.client); err != nil {
 				return reconcile.Result{}, fmt.Errorf("failed to cancel executor: %v", err)
@@ -811,4 +814,22 @@ func (r *ReconcileBuildRun) validateExecutorVolumes(ctx context.Context, imageBu
 		return nil
 	}
 	return resources.CheckVolumesExist(ctx, r.client, imageBuildRunner.GetObject().GetNamespace(), imageBuildRunner.GetVolumes())
+}
+
+// executorNameFromStatus returns the name of the TaskRun or PipelineRun recorded in the BuildRun status.
+func executorNameFromStatus(buildRun *buildapi.BuildRun) string {
+	if buildRun.Status.Executor != nil && buildRun.Status.Executor.Name != "" {
+		return buildRun.Status.Executor.Name
+	}
+	//nolint:staticcheck // BuildRuns created before the Executor field only have TaskRunName
+	if buildRun.Status.TaskRunName != nil {
+		return *buildRun.Status.TaskRunName //nolint:staticcheck
+	}
+	return ""
+}
+
+// executorDone returns true once the executor has a final Succeeded condition.
+func executorDone(buildRunner ImageBuildRunner) bool {
+	condition := buildRunner.GetCondition(apis.ConditionSucceeded)
+	return condition != nil && condition.Status != corev1.ConditionUnknown
 }
