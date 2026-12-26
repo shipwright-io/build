@@ -382,6 +382,38 @@ var _ = Describe("Reconcile BuildRun", func() {
 				Expect(client.StatusCallCount()).To(Equal(1))
 			})
 
+			It("does not patch a finished TaskRun when the BuildRun is canceled", func() {
+				buildRunSampleCopy := buildRunSample.DeepCopy()
+				buildRunSampleCopy.Spec.State = buildapi.BuildRunRequestedStatePtr(buildapi.BuildRunStateCancel)
+
+				taskRunSample = ctl.DefaultTaskRunWithStatus(taskRunName, buildRunName, ns, corev1.ConditionTrue, "Succeeded")
+
+				client.GetCalls(ctl.StubBuildCRDsPodAndTaskRun(
+					buildSample,
+					buildRunSampleCopy,
+					ctl.DefaultServiceAccount("foobar"),
+					ctl.DefaultClusterBuildStrategy(),
+					ctl.DefaultNamespacedBuildStrategy(),
+					taskRunSample,
+					ctl.PodWithInitContainerStatus("foobar", "init-foobar")),
+				)
+
+				var succeeded *buildapi.Condition
+				statusWriter.UpdateCalls(func(_ context.Context, object crc.Object, _ ...crc.SubResourceUpdateOption) error {
+					if br, ok := object.(*buildapi.BuildRun); ok {
+						succeeded = br.Status.GetCondition(buildapi.Succeeded)
+					}
+					return nil
+				})
+
+				_, err := reconciler.Reconcile(context.TODO(), taskRunRequest)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(client.PatchCallCount()).To(Equal(0))
+				Expect(succeeded).ToNot(BeNil())
+				Expect(succeeded.Status).To(Equal(corev1.ConditionTrue))
+				Expect(succeeded.Message).To(ContainSubstring("completed before the request to cancel"))
+			})
+
 			It("should recognize the BuildRun is canceled", func() {
 				// set cancel
 				buildRunSampleCopy := buildRunSample.DeepCopy()
@@ -2168,6 +2200,61 @@ var _ = Describe("Reconcile BuildRun", func() {
 
 					// Expect the reconciler to get the BuildRun and then the PipelineRun via executor reference
 					Expect(client.GetCallCount()).To(Equal(2))
+				})
+			})
+
+			Context("from a canceled BuildRun with a running PipelineRun", func() {
+				It("cancels the PipelineRun recorded in the BuildRun status", func() {
+					pipelineRunSample = ctl.DefaultPipelineRunWithStatus(pipelineRunName, buildRunName, ns, corev1.ConditionUnknown, "Running")
+					buildRunSample = ctl.DefaultBuildRun(buildRunName, buildName)
+					buildRunSample.Spec.State = buildapi.BuildRunRequestedStatePtr(buildapi.BuildRunStateCancel)
+					buildRunSample.Status.Executor = &buildapi.BuildExecutor{
+						Name: pipelineRunName,
+						Kind: "PipelineRun",
+					}
+
+					// the PipelineRun can only be found by its generated name, not by the BuildRun name
+					client.GetCalls(func(_ context.Context, nn types.NamespacedName, object crc.Object, _ ...crc.GetOption) error {
+						switch object := object.(type) {
+						case *buildapi.Build:
+							buildSample.DeepCopyInto(object)
+							return nil
+						case *buildapi.BuildRun:
+							buildRunSample.DeepCopyInto(object)
+							return nil
+						case *pipelineapi.PipelineRun:
+							if nn.Name == pipelineRunName {
+								pipelineRunSample.DeepCopyInto(object)
+								return nil
+							}
+						}
+						return k8serrors.NewNotFound(schema.GroupResource{}, nn.Name)
+					})
+
+					cancelPatched := false
+					client.PatchCalls(func(_ context.Context, object crc.Object, _ crc.Patch, _ ...crc.PatchOption) error {
+						if u, ok := object.(*unstructured.Unstructured); ok && u.GetKind() == "PipelineRun" && u.GetName() == pipelineRunName {
+							value, found, _ := unstructured.NestedString(u.Object, "spec", "status")
+							cancelPatched = found && value == pipelineapi.PipelineRunSpecStatusCancelled
+						}
+						return nil
+					})
+
+					var succeeded *buildapi.Condition
+					statusWriter.UpdateCalls(func(_ context.Context, object crc.Object, _ ...crc.SubResourceUpdateOption) error {
+						if br, ok := object.(*buildapi.BuildRun); ok {
+							succeeded = br.Status.GetCondition(buildapi.Succeeded)
+						}
+						return nil
+					})
+
+					_, err := reconciler.Reconcile(context.TODO(), buildRunRequest)
+					Expect(err).ToNot(HaveOccurred())
+					Expect(cancelPatched).To(BeTrue())
+					// the BuildRun stays running until the PipelineRun reports the cancel
+					if succeeded != nil {
+						Expect(succeeded.Reason).ToNot(Equal(buildapi.BuildRunStateCancel))
+					}
 				})
 			})
 
