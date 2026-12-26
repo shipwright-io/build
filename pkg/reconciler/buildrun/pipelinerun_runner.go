@@ -139,6 +139,14 @@ func (t *TektonPipelineRunWrapper) IsCancelled() bool {
 	return t.PipelineRun.IsCancelled()
 }
 
+// IsCancelable returns true if the PipelineRun is neither cancelled nor done. Tekton refuses spec changes on a finished PipelineRun.
+func (t *TektonPipelineRunWrapper) IsCancelable() bool {
+	if t.PipelineRun == nil {
+		return false
+	}
+	return !t.PipelineRun.IsCancelled() && !t.PipelineRun.IsDone()
+}
+
 // Cancel cancels the PipelineRun by setting its status to cancelled.
 func (t *TektonPipelineRunWrapper) Cancel(ctx context.Context, c client.Client) error {
 	if t.PipelineRun == nil {

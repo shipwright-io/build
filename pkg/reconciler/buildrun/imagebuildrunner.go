@@ -42,6 +42,8 @@ type ImageBuildRunner interface {
 	GetPodName() string
 	// IsCancelled returns true if the build runner is cancelled.
 	IsCancelled() bool
+	// IsCancelable returns true if the build runner can still be cancelled, which means it is neither cancelled nor finished.
+	IsCancelable() bool
 	// Cancel cancels the execution of the build runner.
 	Cancel(ctx context.Context, client client.Client) error
 	// GetObject returns the underlying client.Object for owner reference operations.
@@ -153,6 +155,14 @@ func (t *TektonTaskRunWrapper) IsCancelled() bool {
 		return false
 	}
 	return t.TaskRun.IsCancelled()
+}
+
+// IsCancelable returns true if the TaskRun is neither cancelled nor done. Tekton refuses spec changes on a finished TaskRun.
+func (t *TektonTaskRunWrapper) IsCancelable() bool {
+	if t.TaskRun == nil {
+		return false
+	}
+	return !t.TaskRun.IsCancelled() && !t.TaskRun.IsDone()
 }
 
 // Cancel cancels the TaskRun by setting its status to cancelled
