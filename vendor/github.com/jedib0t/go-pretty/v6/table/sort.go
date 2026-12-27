@@ -2,6 +2,7 @@ package table
 
 import (
 	"math"
+	"math/big"
 	"sort"
 	"strconv"
 	"strings"
@@ -72,7 +73,9 @@ func (t *Table) getSortedRowIndices() []int {
 
 	if len(t.sortBy) > 0 {
 		parsedSortBy := t.parseSortBy(t.sortBy)
-		sort.Slice(sortedIndices, func(i, j int) bool {
+		// use a stable sort so that rows that compare equal keep the order in
+		// which they were appended
+		sort.SliceStable(sortedIndices, func(i, j int) bool {
 			isEqual, isLess := false, false
 			realI, realJ := sortedIndices[i], sortedIndices[j]
 			for _, sortBy := range parsedSortBy {
@@ -108,10 +111,15 @@ func (t *Table) parseSortBy(sortBy []SortBy) []SortBy {
 		if col.Number > 0 && col.Number <= t.numColumns {
 			colNum = col.Number
 		} else if col.Name != "" && len(t.rowsHeader) > 0 {
-			for idx, colName := range t.rowsHeader[0] {
-				if col.Name == colName {
-					colNum = idx + 1
-					break
+			// match the name as appended in the header, like ColumnConfig and
+			// FilterBy do, and then as rendered (after TransformerHeader)
+			colNum = t.rowsHeaderRaw[0].findColumnNumber(col.Name)
+			if colNum == 0 {
+				for idx, colName := range t.rowsHeader[0] {
+					if col.Name == colName {
+						colNum = idx + 1
+						break
+					}
 				}
 			}
 		}
@@ -202,7 +210,7 @@ func lessMixedMode(iVal string, jVal string, sb SortBy) (bool, bool) {
 		}
 	}
 	// both values numeric
-	return lessNumericVal(iNumVal, jNumVal, sb)
+	return lessNumericVal(iNumVal, jNumVal, iVal, jVal, sb)
 }
 
 func lessNumeric(iVal string, jVal string, sb SortBy) (bool, bool) {
@@ -214,7 +222,7 @@ func lessNumeric(iVal string, jVal string, sb SortBy) (bool, bool) {
 		return !iOk && !jOk, iOk && !jOk
 	}
 
-	return lessNumericVal(iNumVal, jNumVal, sb)
+	return lessNumericVal(iNumVal, jNumVal, iVal, jVal, sb)
 }
 
 // parseNumber parses a cell value for numeric sorting; NaN is not treated as
@@ -224,15 +232,62 @@ func parseNumber(val string) (float64, bool) {
 	return num, err == nil && !math.IsNaN(num)
 }
 
-func lessNumericVal(iVal float64, jVal float64, sb SortBy) (bool, bool) {
-	if iVal == jVal {
+func lessNumericVal(iNum float64, jNum float64, iVal string, jVal string, sb SortBy) (bool, bool) {
+	cmp := compareNumbers(iNum, jNum, iVal, jVal)
+	if cmp == 0 {
 		return true, false
 	}
 
 	switch sb.Mode {
 	case AscNumeric, AscAlphaNumeric, AscNumericAlpha:
-		return false, iVal < jVal
+		return false, cmp < 0
 	default: // DscNumeric, DscAlphaNumeric, DscNumericAlpha
-		return false, iVal > jVal
+		return false, cmp > 0
 	}
+}
+
+// compareIntegerText handles ties between equal-width decimal integers. Their
+// digits sort lexicographically, in reverse order for negative numbers.
+func compareIntegerText(a, b string) (int, bool) {
+	if len(a) == 0 || len(a) != len(b) {
+		return 0, false
+	}
+	if a[0] == '-' && b[0] == '-' {
+		a, b = b[1:], a[1:]
+	}
+	for i := 0; i < len(a); i++ {
+		if a[i] < '0' || a[i] > '9' || b[i] < '0' || b[i] > '9' {
+			return 0, false
+		}
+	}
+	return strings.Compare(a, b), true
+}
+
+// compareNumbers compares two numeric cells and returns -1, 0 or +1. A float64
+// holds only about 17 significant digits, so different values (like
+// 9007199254740992 and 9007199254740993) can parse to the same float64; such
+// a tie is settled by comparing the cell text as exact numbers.
+func compareNumbers(iNum float64, jNum float64, iVal string, jVal string) int {
+	switch {
+	case iNum < jNum:
+		return -1
+	case iNum > jNum:
+		return 1
+	case math.IsInf(iNum, 0): // both are the same infinity
+		return 0
+	}
+	if cmp, ok := compareIntegerText(iVal, jVal); ok {
+		return cmp
+	}
+	return exactNumber(iVal, iNum).Cmp(exactNumber(jVal, jNum))
+}
+
+// exactNumber returns the exact value of a numeric cell. big.Rat parses every
+// finite number that strconv.ParseFloat does; if it ever does not, the parsed
+// float64 is used so that each cell still maps to one value.
+func exactNumber(val string, num float64) *big.Rat {
+	if exact, ok := new(big.Rat).SetString(val); ok {
+		return exact
+	}
+	return new(big.Rat).SetFloat64(num)
 }
