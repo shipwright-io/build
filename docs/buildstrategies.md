@@ -358,8 +358,8 @@ kubectl apply -f samples/v1beta1/buildstrategy/source-to-image/buildstrategy_sou
 2. `kaniko` to create and push the container image to what is defined as `output.image`;
 
 [buildpacks]: https://buildpacks.io/
-[cnb]: https://buildpacks.io/docs/concepts/components/builder/
-[lifecycle]: https://buildpacks.io/docs/concepts/components/lifecycle/
+[cnb]: https://buildpacks.io/docs/for-platform-operators/concepts/builder/
+[lifecycle]: https://buildpacks.io/docs/for-platform-operators/concepts/lifecycle/
 [hubheroku]: https://hub.docker.com/r/heroku/buildpacks/
 [hubcloudfoundry]: https://hub.docker.com/r/cloudfoundry/cnb
 [kaniko]: https://github.com/GoogleContainerTools/kaniko
