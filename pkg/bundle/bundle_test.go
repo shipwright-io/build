@@ -70,8 +70,9 @@ var _ = Describe("Bundle", func() {
 		It("should pack and unpack a directory including all files even if a sub-directory is non-writable", func() {
 			withTempDir(func(source string) {
 				// Setup a case where there are files in a directory, which is non-writable
-				Expect(os.Mkdir(filepath.Join(source, "some-dir"), os.FileMode(0777))).To(Succeed())
-				Expect(os.WriteFile(filepath.Join(source, "some-dir", "some-file"), []byte(`foobar`), os.FileMode(0644))).To(Succeed())
+				Expect(os.Mkdir(filepath.Join(source, "some-dir"), os.FileMode(0700))).To(Succeed())
+				Expect(os.WriteFile(filepath.Join(source, "some-dir", "some-file"), []byte(`foobar`), os.FileMode(0600))).To(Succeed())
+				// #nosec G302 the directory must be readable and traversable, but non-writable for this test case
 				Expect(os.Chmod(filepath.Join(source, "some-dir"), os.FileMode(0555))).To(Succeed())
 
 				r, err := Pack(source)
@@ -95,7 +96,7 @@ var _ = Describe("Bundle", func() {
 					// payload still escapes targetDir while resolving to a path
 					// inside outerDir, not the host's real /etc
 					targetDir := filepath.Join(outerDir, "a", "b", "c", "target")
-					Expect(os.MkdirAll(targetDir, os.FileMode(0755))).To(Succeed())
+					Expect(os.MkdirAll(targetDir, os.FileMode(0700))).To(Succeed())
 
 					// where the malicious entry would land if it were not rejected
 					escapedPath := filepath.Join(targetDir, entryName)
