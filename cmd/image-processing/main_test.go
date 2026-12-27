@@ -352,7 +352,7 @@ var _ = Describe("Image Processing Resource", Ordered, func() {
 		It("should mutate the image timestamp using a provided timestamp in a file", func() {
 			withTestImageAsDirectory(func(path string, tag name.Tag) {
 				withTempFile("timestamp", func(filename string) {
-					Expect(os.WriteFile(filename, []byte("1234567890"), os.FileMode(0644)))
+					Expect(os.WriteFile(filename, []byte("1234567890"), os.FileMode(0600))).To(Succeed())
 
 					Expect(run(
 						"--insecure",

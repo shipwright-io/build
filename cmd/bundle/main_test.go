@@ -265,7 +265,7 @@ var _ = Describe("Bundle Loader", func() {
 			Expect(os.WriteFile(
 				path,
 				data,
-				os.FileMode(0644),
+				os.FileMode(0600),
 			)).To(Succeed())
 
 			Expect(os.Chtimes(

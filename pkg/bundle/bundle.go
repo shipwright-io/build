@@ -182,6 +182,7 @@ func writeLayerFile(layer containerreg.Layer, targetPath string, title string) e
 		return fmt.Errorf("targetPath validation failed, %q escapes the target directory", title)
 	}
 
+	// #nosec G301 the bundle content must be readable by subsequent build steps that may run as a different user
 	if err := os.MkdirAll(targetPath, os.FileMode(0755)); err != nil {
 		return err
 	}
@@ -375,6 +376,7 @@ func Unpack(in io.Reader, targetPath string) (*UnpackDetails, error) {
 
 	// Make sure the target path exists and is a directory
 	if stat, err := os.Stat(targetPath); err != nil {
+		// #nosec G301 the bundle content must be readable by subsequent build steps that may run as a different user
 		if err := os.MkdirAll(targetPath, os.FileMode(0755)); err != nil {
 			return nil, err
 		}
@@ -418,6 +420,7 @@ func Unpack(in io.Reader, targetPath string) (*UnpackDetails, error) {
 				continue
 			}
 
+			// #nosec G301 permissions are subject to the umask and get set to the mode of the tar entry afterwards
 			if err := os.MkdirAll(target, os.FileMode(0777)); err != nil {
 				return nil, err
 			}
@@ -427,6 +430,7 @@ func Unpack(in io.Reader, targetPath string) (*UnpackDetails, error) {
 		case tar.TypeReg:
 			// Edge case in which that tarball did not have a directory entry
 			dir, _ := filepath.Split(target)
+			// #nosec G301 the bundle content must be readable by subsequent build steps that may run as a different user
 			if err := os.MkdirAll(dir, os.FileMode(0755)); err != nil {
 				return nil, err
 			}
