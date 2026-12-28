@@ -482,6 +482,80 @@ var _ = Describe("TaskRun Unit Tests", func() {
 				Expect(taskRun.Spec.PodTemplate.NodeSelector).To(HaveKeyWithValue("kubernetes.io/hostname", "node-1"))
 				Expect(taskRun.Spec.PodTemplate.HostUsers).To(Equal(ptr.To(false)))
 			})
+
+			It("should run the pod as the BuildStrategy user when the BuildStrategy sets hostUsers false", func() {
+				buildStrategy.Spec.HostUsers = ptr.To(false)
+				buildStrategy.Spec.SecurityContext = &buildapi.BuildStrategySecurityContext{RunAsUser: 1000, RunAsGroup: 1001}
+				taskRun, err := resources.GenerateTaskRun(cfg, build, buildRun, serviceAccountName, buildStrategy)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(taskRun.Spec.PodTemplate).ToNot(BeNil())
+				Expect(taskRun.Spec.PodTemplate.SecurityContext).To(Equal(&corev1.PodSecurityContext{
+					RunAsUser:  ptr.To[int64](1000),
+					RunAsGroup: ptr.To[int64](1001),
+				}))
+			})
+
+			It("should run the pod as the BuildStrategy user when the BuildRun sets hostUsers false", func() {
+				buildRun.Spec.HostUsers = ptr.To(false)
+				buildStrategy.Spec.SecurityContext = &buildapi.BuildStrategySecurityContext{RunAsUser: 1000, RunAsGroup: 1001}
+				taskRun, err := resources.GenerateTaskRun(cfg, build, buildRun, serviceAccountName, buildStrategy)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(taskRun.Spec.PodTemplate).ToNot(BeNil())
+				Expect(taskRun.Spec.PodTemplate.SecurityContext).To(Equal(&corev1.PodSecurityContext{
+					RunAsUser:  ptr.To[int64](1000),
+					RunAsGroup: ptr.To[int64](1001),
+				}))
+			})
+
+			It("should not set a pod security context when hostUsers is not set", func() {
+				buildStrategy.Spec.SecurityContext = &buildapi.BuildStrategySecurityContext{RunAsUser: 1000, RunAsGroup: 1001}
+				taskRun, err := resources.GenerateTaskRun(cfg, build, buildRun, serviceAccountName, buildStrategy)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(taskRun.Spec.PodTemplate).ToNot(BeNil())
+				Expect(taskRun.Spec.PodTemplate.SecurityContext).To(BeNil())
+			})
+
+			It("should not set a pod security context when hostUsers is true", func() {
+				build.Spec.HostUsers = ptr.To(true)
+				buildStrategy.Spec.SecurityContext = &buildapi.BuildStrategySecurityContext{RunAsUser: 1000, RunAsGroup: 1001}
+				taskRun, err := resources.GenerateTaskRun(cfg, build, buildRun, serviceAccountName, buildStrategy)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(taskRun.Spec.PodTemplate).ToNot(BeNil())
+				Expect(taskRun.Spec.PodTemplate.SecurityContext).To(BeNil())
+			})
+
+			It("should not set a pod security context when the BuildStrategy runs as root", func() {
+				buildStrategy.Spec.HostUsers = ptr.To(false)
+				buildStrategy.Spec.SecurityContext = &buildapi.BuildStrategySecurityContext{RunAsUser: 0, RunAsGroup: 0}
+				taskRun, err := resources.GenerateTaskRun(cfg, build, buildRun, serviceAccountName, buildStrategy)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(taskRun.Spec.PodTemplate).ToNot(BeNil())
+				Expect(taskRun.Spec.PodTemplate.SecurityContext).To(BeNil())
+			})
+
+			It("should not set a pod security context when the BuildStrategy has none", func() {
+				buildStrategy.Spec.HostUsers = ptr.To(false)
+				buildStrategy.Spec.SecurityContext = nil
+				taskRun, err := resources.GenerateTaskRun(cfg, build, buildRun, serviceAccountName, buildStrategy)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(taskRun.Spec.PodTemplate).ToNot(BeNil())
+				Expect(taskRun.Spec.PodTemplate.SecurityContext).To(BeNil())
+			})
+
+			It("should keep the user of a BuildStrategy step that differs from the pod user", func() {
+				buildStrategy.Spec.HostUsers = ptr.To(false)
+				buildStrategy.Spec.SecurityContext = &buildapi.BuildStrategySecurityContext{RunAsUser: 1000, RunAsGroup: 1000}
+				buildStrategy.Spec.Steps[0].SecurityContext = &corev1.SecurityContext{RunAsUser: ptr.To[int64](0), RunAsGroup: ptr.To[int64](0)}
+				stepName := buildStrategy.Spec.Steps[0].Name
+				taskRun, err := resources.GenerateTaskRun(cfg, build, buildRun, serviceAccountName, buildStrategy)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(taskRun.Spec.PodTemplate.SecurityContext.RunAsUser).To(Equal(ptr.To[int64](1000)))
+				Expect(taskRun.Spec.TaskSpec.Steps).To(ContainElement(SatisfyAll(
+					HaveField("Name", stepName),
+					HaveField("SecurityContext.RunAsUser", Equal(ptr.To[int64](0))),
+					HaveField("SecurityContext.RunAsGroup", Equal(ptr.To[int64](0))),
+				)))
+			})
 		})
 
 		Context("with output image configuration", func() {
