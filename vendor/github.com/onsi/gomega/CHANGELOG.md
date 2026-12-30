@@ -6,6 +6,18 @@
 
 ### Maintenance
 
+## 1.47.6
+
+### Fixes
+- `gmeasure`'s tables keep the end of a word that is too long for its column, such as a long experiment name or annotation, instead of cutting it off.  Thanks @Mohanad49! (#964, #966)
+- `MatchYAML` compares timestamps by the instant they represent.  A timestamp with an offset such as `+05:30` now matches itself whatever the machine's time zone, and also matches the same instant written with another offset, so `MatchYAML` no longer tells two offsets apart.  Thanks @Mohanad49! (#965, #967)
+
+## 1.47.5
+
+### Fixes
+- `MatchXML` no longer takes what follows the root element for a part of it.  A newline after a root element that has no child elements, as in `<a>text</a>\n`, no longer makes the document differ from the same one without it, and `<a/><b/>`, which used to match `<a><b/></a>`, no longer does.  Thanks @Mohanad49! (#960, #962)
+- `ghttp`'s `RespondWithJSONEncoded`, `RespondWithJSONEncodedPtr` and `RespondWithProto` no longer add their `Content-Type` to the `http.Header` they are given, so handlers can share one, and they accept `nil` headers instead of panicking.  Thanks @Mohanad49! (#961, #963)
+
 ## 1.47.4
 
 ### Fixes
