@@ -8,6 +8,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	pipelineapi "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 
@@ -95,6 +96,59 @@ var _ = Describe("PipelineRunGenerator", func() {
 			Expect(podTemplate.NodeSelector).To(HaveKeyWithValue("kubernetes.io/hostname", "node-1"))
 			Expect(podTemplate.RuntimeClassName).To(Equal(ptr.To("kata-containers")))
 			Expect(podTemplate.EnableServiceLinks).To(Equal(ptr.To(false)))
+		})
+
+		It("should run the pod as the BuildStrategy user when the BuildStrategy sets hostUsers false", func() {
+			strategy.Spec.HostUsers = ptr.To(false)
+			strategy.Spec.SecurityContext = &buildapi.BuildStrategySecurityContext{RunAsUser: 1000, RunAsGroup: 1001}
+			pipelineRun := generate()
+			Expect(pipelineRun.Spec.TaskRunTemplate.PodTemplate).ToNot(BeNil())
+			Expect(pipelineRun.Spec.TaskRunTemplate.PodTemplate.SecurityContext).To(Equal(&corev1.PodSecurityContext{
+				RunAsUser:  ptr.To[int64](1000),
+				RunAsGroup: ptr.To[int64](1001),
+			}))
+		})
+
+		It("should run the pod as the BuildStrategy user when the BuildRun sets hostUsers false", func() {
+			buildRun.Spec.HostUsers = ptr.To(false)
+			strategy.Spec.SecurityContext = &buildapi.BuildStrategySecurityContext{RunAsUser: 1000, RunAsGroup: 1001}
+			pipelineRun := generate()
+			Expect(pipelineRun.Spec.TaskRunTemplate.PodTemplate).ToNot(BeNil())
+			Expect(pipelineRun.Spec.TaskRunTemplate.PodTemplate.SecurityContext).To(Equal(&corev1.PodSecurityContext{
+				RunAsUser:  ptr.To[int64](1000),
+				RunAsGroup: ptr.To[int64](1001),
+			}))
+		})
+
+		It("should not set a pod security context when hostUsers is not set", func() {
+			strategy.Spec.SecurityContext = &buildapi.BuildStrategySecurityContext{RunAsUser: 1000, RunAsGroup: 1001}
+			pipelineRun := generate()
+			Expect(pipelineRun.Spec.TaskRunTemplate.PodTemplate).ToNot(BeNil())
+			Expect(pipelineRun.Spec.TaskRunTemplate.PodTemplate.SecurityContext).To(BeNil())
+		})
+
+		It("should not set a pod security context when hostUsers is true", func() {
+			build.Spec.HostUsers = ptr.To(true)
+			strategy.Spec.SecurityContext = &buildapi.BuildStrategySecurityContext{RunAsUser: 1000, RunAsGroup: 1001}
+			pipelineRun := generate()
+			Expect(pipelineRun.Spec.TaskRunTemplate.PodTemplate).ToNot(BeNil())
+			Expect(pipelineRun.Spec.TaskRunTemplate.PodTemplate.SecurityContext).To(BeNil())
+		})
+
+		It("should not set a pod security context when the BuildStrategy runs as root", func() {
+			strategy.Spec.HostUsers = ptr.To(false)
+			strategy.Spec.SecurityContext = &buildapi.BuildStrategySecurityContext{RunAsUser: 0, RunAsGroup: 0}
+			pipelineRun := generate()
+			Expect(pipelineRun.Spec.TaskRunTemplate.PodTemplate).ToNot(BeNil())
+			Expect(pipelineRun.Spec.TaskRunTemplate.PodTemplate.SecurityContext).To(BeNil())
+		})
+
+		It("should not set a pod security context when the BuildStrategy has none", func() {
+			strategy.Spec.HostUsers = ptr.To(false)
+			strategy.Spec.SecurityContext = nil
+			pipelineRun := generate()
+			Expect(pipelineRun.Spec.TaskRunTemplate.PodTemplate).ToNot(BeNil())
+			Expect(pipelineRun.Spec.TaskRunTemplate.PodTemplate.SecurityContext).To(BeNil())
 		})
 	})
 })

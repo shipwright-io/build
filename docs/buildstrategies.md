@@ -750,6 +750,23 @@ User namespaces require Kubernetes support on the cluster: they are enabled by d
 
 Shipwright passes `hostUsers` to Tekton through the TaskRun or PipelineRun pod template. Tekton Pipelines supports this field in v1.9.0 or later. It is not supported in v1.7, or v1.8, where build pods do not get a user namespace.
 
+#### Running init containers as non-root
+
+When `hostUsers` is `false`, Shipwright also sets the strategy's `runAsUser` and `runAsGroup` on the pod, so that Tekton's init containers run as non-root. This is skipped when `runAsUser` is `0`. To run a step as root inside the user namespace, set a non-root user on the strategy and root on that step:
+
+```yaml
+spec:
+  hostUsers: false
+  securityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+  steps:
+    - name: build-and-push
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+```
+
 ## Steps Resource Definition
 
 All strategies steps can include a definition of resources(_limits and requests_) for CPU, memory and disk. For strategies with more than one step, each step(_container_) could require more resources than others. Strategy admins are free to define the values that they consider the best fit for each step. Also, identical strategies with the same steps that are only different in their name and step resources can be installed on the cluster to allow users to create a build with smaller and larger resource requirements.

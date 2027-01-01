@@ -16,6 +16,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/utils/ptr"
 
 	buildapi "github.com/shipwright-io/build/pkg/apis/build/v1beta1"
 	"github.com/shipwright-io/build/pkg/config"
@@ -435,8 +436,26 @@ func applyHostUsers(taskRun *pipelineapi.TaskRun, strategy buildapi.BuilderStrat
 		taskRun.Spec.PodTemplate = &pod.PodTemplate{}
 	}
 	taskRun.Spec.PodTemplate.HostUsers = hostUsers
+	taskRun.Spec.PodTemplate.SecurityContext = userNamespacePodSecurityContext(hostUsers, strategy)
 
 	return nil
+}
+
+// userNamespacePodSecurityContext sets the strategy user on a pod that runs in a
+// user namespace, so that Tekton's init containers also run as non-root.
+// Returns nil when hostUsers is not false or the strategy runs as root.
+func userNamespacePodSecurityContext(hostUsers *bool, strategy buildapi.BuilderStrategy) *corev1.PodSecurityContext {
+	if hostUsers == nil || *hostUsers || strategy == nil {
+		return nil
+	}
+	securityContext := strategy.GetSecurityContext()
+	if securityContext == nil || securityContext.RunAsUser == 0 {
+		return nil
+	}
+	return &corev1.PodSecurityContext{
+		RunAsUser:  ptr.To(securityContext.RunAsUser),
+		RunAsGroup: ptr.To(securityContext.RunAsGroup),
+	}
 }
 
 func mergeTolerations(buildTolerations []corev1.Toleration, buildRunTolerations []corev1.Toleration) []corev1.Toleration {

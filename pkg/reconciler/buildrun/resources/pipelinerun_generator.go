@@ -225,6 +225,7 @@ func (g *PipelineRunGenerator) ApplyInfrastructureConfiguration() error {
 	}
 	if hostUsers != nil {
 		g.pipelineRun.Spec.TaskRunTemplate.PodTemplate.HostUsers = hostUsers
+		g.pipelineRun.Spec.TaskRunTemplate.PodTemplate.SecurityContext = userNamespacePodSecurityContext(hostUsers, g.strategy)
 	}
 
 	return nil
