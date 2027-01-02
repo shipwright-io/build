@@ -90,7 +90,13 @@ func getImageVulnerabilitiesResult(result pipelineapi.TaskRunResult) []buildapi.
 	vulnerabilities := strings.Split(result.Value.StringVal, ",")
 	for _, vulnerability := range vulnerabilities {
 		vuln := strings.Split(vulnerability, ":")
-		severity := getSeverity(vuln[1])
+		if len(vuln) == 0 || vuln[0] == "" || len(vuln) > 2 {
+			continue
+		}
+		severity := buildapi.Unknown
+		if len(vuln) == 2 {
+			severity = getSeverity(vuln[1])
+		}
 		vulns = append(vulns, buildapi.Vulnerability{
 			ID:       vuln[0],
 			Severity: severity,
