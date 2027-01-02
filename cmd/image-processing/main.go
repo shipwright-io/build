@@ -297,7 +297,11 @@ func splitKeyVals(kvPairs []string) (map[string]string, error) {
 func serializeVulnerabilities(Vulnerabilities []buildapi.Vulnerability) []byte {
 	var output []string
 	for _, vuln := range Vulnerabilities {
-		output = append(output, fmt.Sprintf("%s:%c", vuln.ID, vuln.Severity[0]))
+		severity := byte('U')
+		if len(vuln.Severity) > 0 {
+			severity = vuln.Severity[0]
+		}
+		output = append(output, fmt.Sprintf("%s:%c", vuln.ID, severity))
 	}
 	return []byte(strings.Join(output, ","))
 }
